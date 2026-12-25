@@ -1,0 +1,67 @@
+/* ─────────────────────────────────────────────────────────────
+   Vaanam design tokens — true AMOLED black, matte charcoal cards,
+   hairline borders, white/silver primary actions.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #000000;
+  --bg-soft: #060607;
+  --card: #0f0f10;
+  --card-2: #141416;
+  --card-3: #1a1a1d;
+  --card-4: #202024;
+
+  /* Hairlines */
+  --line: #262628;
+  --line-soft: #1c1c1f;
+  --line-strong: #3a3a40;
+
+  /* Type */
+  --text: #ffffff;
+  --text-2: #d8d8de;
+  --text-3: #9b9ba3;
+  --text-4: #7c7c84;
+  --text-5: #5d5d65;
+
+  /* Actions */
+  --action: #ffffff;
+  --action-soft: #e5e5ea;
+  --action-ink: #000000;
+
+  /* Map theatre palette (dark navy, muted slate land) */
+  --ocean-0: #0b1320;
+  --ocean-1: #070c15;
+  --ocean-2: #05080f;
+  --land: #1b2431;
+  --land-line: #2c3746;
+  --border-line: #354153;
+  --grid-line: #18212e;
+  --map-ink: #e8f0fa;
+  --map-ink-2: #9fb0c7;
+  --map-panel: #0f151f;
+  --map-panel-2: #121a26;
+  --map-line: #2a3648;
+
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Inter Tight Variable', 'Inter Variable', -apple-system, BlinkMacSystemFont,
+    'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Doto Variable', 'Inter Tight Variable', 'SF Mono', ui-monospace, monospace;
+
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --gutter: 18px;
+  --nav-clearance: calc(104px + var(--safe-bottom));
+}

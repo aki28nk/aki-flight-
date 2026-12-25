@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="2.2" fill="#27272B" />
+    </pattern>
+    <radialGradient id="glow" cx="62%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#050506" />
+  <rect width="512" height="512" rx="112" fill="url(#dots)" />
+  <rect width="512" height="512" rx="112" fill="url(#glow)" />
+  <path
+    d="M 122 372 C 168 274 250 128 396 116"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="20"
+    stroke-linecap="round"
+    opacity="0.16"
+  />
+  <circle cx="112" cy="398" r="17" fill="#ffffff" />
+  <circle cx="142" cy="352" r="11.5" fill="#ffffff" opacity="0.9" />
+  <circle cx="166" cy="316" r="14" fill="#ffffff" opacity="0.92" />
+  <circle cx="186" cy="282" r="16" fill="#ffffff" opacity="0.94" />
+  <circle cx="204" cy="252" r="18.5" fill="#ffffff" />
+  <path
+    d="M 232 220 C 262 178 312 144 372 136"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="21"
+    stroke-linecap="round"
+  />
+  <path d="M 452 86 L 372 106 L 402 136 L 418 122 Z" fill="#ffffff" />
+  <rect x="0.75" y="0.75" width="510.5" height="510.5" rx="112" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5" />
+</svg>

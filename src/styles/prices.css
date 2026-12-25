@@ -1,0 +1,811 @@
+/* ─────────────────────────────────────────────────────────────
+   Screen 2 — Prices & Trends
+   ───────────────────────────────────────────────────────────── */
+
+.prices-topbar {
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+
+.prices-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.prices-title {
+  font-family: var(--font-display);
+  font-size: 20.5px;
+  font-weight: 690;
+  letter-spacing: -0.015em;
+  line-height: 1.16;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.prices-title__arrow {
+  font-weight: 450;
+  color: #8d8d95;
+  padding: 0 1px;
+}
+
+.prices-title__dot {
+  color: #5b5b63;
+  padding: 0 1px;
+}
+
+.source-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-top: 1px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: #101013;
+  border: 1px solid #2b2b31;
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.13em;
+  color: #b6b6be;
+  line-height: 1;
+}
+
+.source-chip__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8c8c94;
+}
+
+.source-chip.is-live {
+  border-color: #45454d;
+  color: #ffffff;
+}
+
+.source-chip.is-live .source-chip__dot {
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+}
+
+.prices-scroll {
+  padding-top: 4px;
+}
+
+/* Current fare summary */
+.fare-summary {
+  position: relative;
+  overflow: hidden;
+  padding: 17px 18px 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 120% at 100% 0%, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(160deg, #17171a 0%, #0f0f10 48%, #0b0b0c 100%);
+  border: 1px solid #2b2b30;
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.fare-summary__glow {
+  position: absolute;
+  top: -140px;
+  right: -80px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 66%);
+  pointer-events: none;
+}
+
+.fare-summary__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fare-summary__trip {
+  font-size: 9.5px;
+  font-weight: 580;
+  letter-spacing: 0.03em;
+  color: #8a8a92;
+  text-align: right;
+  line-height: 1.3;
+}
+
+.fare-summary__price-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  margin-top: 9px;
+}
+
+.fare-summary__price {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+  color: #ffffff;
+}
+
+.fare-summary__currency {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 520;
+  line-height: 1;
+  color: #c7c7cf;
+}
+
+.fare-summary__amount {
+  font-family: var(--font-mono);
+  font-size: clamp(46px, 14vw, 58px);
+  font-weight: 850;
+  line-height: 0.94;
+  letter-spacing: 0.012em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 0 28px rgba(255, 255, 255, 0.18);
+}
+
+.fare-summary__usd {
+  margin-bottom: 4px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  color: #9898a0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fare-summary__sub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #9898a0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fare-summary__bullet {
+  font-size: 8px;
+  color: #4b4b52;
+}
+
+.fare-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 8px 13px 8px 11px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow:
+    0 12px 28px rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+}
+
+.fare-badge__star {
+  font-size: 13px;
+  line-height: 1;
+  color: #000000;
+}
+
+.fare-badge__text {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 780;
+  letter-spacing: 0.05em;
+  line-height: 1.22;
+  text-transform: uppercase;
+}
+
+/* Forecast card */
+.forecast-card {
+  margin-top: 12px;
+  padding: 16px 12px 14px;
+  border-radius: 24px;
+  background: #0f0f10;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.32);
+}
+
+.forecast-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 6px;
+  margin-bottom: 2px;
+}
+
+.forecast-card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.forecast-card__range {
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0.06em;
+  color: #7e7e86;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forecast-card__avg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.forecast-card__avg span {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 740;
+  letter-spacing: 0.15em;
+  color: #6f6f77;
+  line-height: 1;
+}
+
+.forecast-card__avg strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -0.005em;
+  color: #e8e8ed;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* Dot-matrix 14-day forecast */
+.forecast-chart {
+  width: 100%;
+}
+
+.forecast-chart__plot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 340 / 194;
+  margin-top: 2px;
+}
+
+.forecast-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.forecast-chart__day {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 560;
+  fill: #6e6e76;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-chart__day.is-active {
+  fill: #e8e8ed;
+  font-weight: 720;
+}
+
+.forecast-chart__day.is-cheapest {
+  fill: #ffffff;
+  font-weight: 780;
+}
+
+.forecast-chart__month {
+  font-family: var(--font-display);
+  font-size: 7.2px;
+  font-weight: 740;
+  letter-spacing: 0.14em;
+  fill: #5b5b63;
+  text-transform: uppercase;
+}
+
+.forecast-callout {
+  position: absolute;
+  top: 0;
+  left: clamp(92px, var(--callout-x, 50%), calc(100% - 92px));
+  z-index: 2;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #000000;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.18);
+  animation: callout-pop 0.5s cubic-bezier(0.3, 1.35, 0.5, 1) 0.25s both;
+}
+
+@keyframes callout-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(5px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+.forecast-callout__label {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 780;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.forecast-callout__dash {
+  padding: 0 2px;
+  font-size: 9.5px;
+  font-weight: 620;
+  opacity: 0.42;
+  line-height: 1;
+}
+
+.forecast-callout__price {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 820;
+  letter-spacing: 0.005em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-chart__hits {
+  position: absolute;
+  inset: 0 0 11% 0;
+  z-index: 3;
+  display: flex;
+}
+
+.forecast-hit {
+  flex: none;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.forecast-hit:focus-visible {
+  outline: 1.5px solid rgba(255, 255, 255, 0.6);
+  outline-offset: -2px;
+}
+
+.forecast-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 8px;
+  padding: 12px 12px 1px;
+  border-top: 1px solid #1e1e22;
+}
+
+.forecast-detail__date {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.forecast-detail__day {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 840;
+  letter-spacing: 0.035em;
+  line-height: 1.05;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-detail__weekday {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 660;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #85858d;
+  line-height: 1.2;
+}
+
+.forecast-detail__figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+
+.forecast-detail__amount {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-detail__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 540;
+  letter-spacing: 0.01em;
+  color: #9898a0;
+  line-height: 1.3;
+}
+
+.forecast-detail__delta svg {
+  margin-top: -1px;
+}
+
+.forecast-detail__delta.is-save {
+  color: #ffffff;
+  font-weight: 620;
+}
+
+.forecast-detail__delta.is-over {
+  color: #85858d;
+}
+
+/* Watch route ghost button */
+.watch-route-button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 19px;
+  background: #0f0f10;
+  border: 1px dashed #36363d;
+  color: #ffffff;
+  text-align: left;
+  transition: background 0.2s ease, border-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.watch-route-button:active {
+  background: #151518;
+}
+
+.watch-route-button__icon {
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #19191d;
+  border: 1px solid #2c2c33;
+  color: #ededf1;
+}
+
+.watch-route-button__copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.watch-route-button__title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 720;
+  letter-spacing: 0.095em;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.watch-route-button__sub {
+  font-size: 10.5px;
+  font-weight: 480;
+  letter-spacing: 0.005em;
+  color: #8a8a92;
+  line-height: 1.35;
+}
+
+.watch-route-button__arrow {
+  flex-shrink: 0;
+  color: #6f6f77;
+}
+
+.watch-route-button.is-watched {
+  border-style: solid;
+  border-color: #3f3f47;
+  background: #141417;
+}
+
+.watch-route-button.is-watched .watch-route-button__icon {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* Airline offers */
+.airlines-section {
+  margin-top: 24px;
+}
+
+.offer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.offer-card {
+  overflow: hidden;
+  border-radius: 22px;
+  background: #0f0f10;
+  border: 1px solid var(--line);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.offer-card.is-cheapest {
+  border-color: #35353c;
+  background: linear-gradient(180deg, #151517 0%, #0f0f10 58%);
+}
+
+.offer-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  padding: 15px 16px 13px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.offer-card__main:active {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.offer-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.offer-card__identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.offer-card__airline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 720;
+  letter-spacing: 0.075em;
+  line-height: 1.25;
+  color: #f3f3f6;
+}
+
+.offer-card__sep {
+  padding: 0 2px;
+  color: #5a5a62;
+  font-weight: 500;
+}
+
+.offer-card__flight {
+  color: #ffffff;
+  letter-spacing: 0.07em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.offer-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.012em;
+  color: #94949c;
+  line-height: 1.3;
+}
+
+.offer-card__times {
+  display: grid;
+  grid-template-columns: auto minmax(34px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.offer-time {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.offer-time--right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.offer-time__clock {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.offer-time__plus {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 720;
+  letter-spacing: 0;
+  color: #b7b7bf;
+}
+
+.offer-time__code {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 680;
+  letter-spacing: 0.13em;
+  line-height: 1;
+  color: #84848c;
+}
+
+.offer-track {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  margin-top: 11px;
+  color: #8a8a92;
+}
+
+.offer-track__line {
+  flex: 1;
+  height: 1.5px;
+  background-image: linear-gradient(90deg, #44444b 52%, transparent 52%);
+  background-size: 7px 1.5px;
+  background-repeat: repeat-x;
+}
+
+.offer-track__plane {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  margin: 0 5px;
+  color: #e6e6eb;
+  transform: rotate(90deg);
+}
+
+.offer-track__plane svg {
+  fill: currentColor;
+}
+
+.offer-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 11px 16px 13px;
+  border-top: 1px solid #1d1d21;
+  background: rgba(255, 255, 255, 0.016);
+}
+
+.offer-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.offer-price__value {
+  font-family: var(--font-display);
+  font-size: 21.5px;
+  font-weight: 750;
+  letter-spacing: -0.022em;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.offer-price__per {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: #8a8a92;
+  white-space: nowrap;
+}
+
+.offer-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+
+.offer-card__fact {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: #76767e;
+  white-space: nowrap;
+}
+
+.offer-card__details {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: 10px;
+  background: #1b1b1f;
+  border: 1px solid #303037;
+  color: #ededf1;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 760;
+  letter-spacing: 0.11em;
+  line-height: 1;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.offer-card__details:active {
+  background: #26262b;
+}
+
+@media (max-width: 369px) {
+  .offer-card__fact {
+    display: none;
+  }
+}
+
+.data-note {
+  margin-top: 16px;
+}

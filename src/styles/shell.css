@@ -1,0 +1,398 @@
+/* ─────────────────────────────────────────────────────────────
+   App shell — phone-first frame, floating frosted nav, toasts,
+   and the tactile matte bottom-sheet layer.
+   ───────────────────────────────────────────────────────────── */
+.app-viewport {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+}
+
+.app-frame {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  isolation: isolate;
+}
+
+.app-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.screen-stage {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+
+/* Desktop preview: a crisp monochrome handset floating on a deep charcoal stage */
+@media (min-width: 560px) and (min-height: 620px) {
+  .app-viewport {
+    padding: 22px;
+    background:
+      radial-gradient(55% 46% at 50% 0%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 62%),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.055) 1px, transparent 1.3px) 0 0 / 24px 24px,
+      #050506;
+  }
+
+  .app-frame {
+    height: min(916px, calc(100dvh - 44px));
+    border-radius: 46px;
+    border: 1px solid #232327;
+    box-shadow:
+      0 0 0 9px #0b0b0d,
+      0 0 0 10px #202024,
+      0 0 0 12px #060608,
+      0 46px 100px rgba(0, 0, 0, 0.85),
+      0 12px 30px rgba(0, 0, 0, 0.6);
+  }
+
+  .app-frame::after {
+    /* subtle screen-edge highlight, purely decorative and non-interactive */
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 100;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* ── Screens ─────────────────────────────────────────────── */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.screen__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0 var(--gutter) calc(var(--nav-clearance) + 16px);
+}
+
+.screen__scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(14px + var(--safe-top)) var(--gutter) 12px;
+  position: relative;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.92);
+}
+
+/* Subtle fade so scrolling content dissolves cleanly under fixed headers */
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0));
+}
+
+/* ── Floating frosted-glass bottom navigation ─────────────── */
+.bottom-nav {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(308px, calc(100% - 44px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 30px;
+  background: rgba(24, 24, 27, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.62),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  /* The ONLY frosted-glass surface in the app */
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+.bottom-nav__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  border-radius: 24px;
+  background: transparent;
+  color: #8d8d95;
+  transition: color 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav__item:active {
+  transform: scale(0.96);
+}
+
+.bottom-nav__item:focus-visible {
+  outline-offset: -2px;
+  border-radius: 24px;
+}
+
+.bottom-nav__item.is-active {
+  color: #ffffff;
+}
+
+.bottom-nav__active {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.1) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.bottom-nav__icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.bottom-nav__label {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bottom-nav__item.is-active .bottom-nav__label {
+  font-weight: 680;
+}
+
+.bottom-nav__badge {
+  position: absolute;
+  top: -5px;
+  right: -10px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  box-shadow: 0 0 0 2px rgba(12, 12, 14, 0.92);
+}
+
+/* ── Toast ───────────────────────────────────────────────── */
+.toast-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 20px calc(92px + var(--safe-bottom));
+  pointer-events: none;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 9px 15px 9px 9px;
+  border-radius: 999px;
+  background: #1a1a1e;
+  border: 1px solid #38383f;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.66);
+  color: #f5f5f7;
+  font-size: 12px;
+  font-weight: 540;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+}
+
+.toast__icon {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #000000;
+  display: grid;
+  place-items: center;
+}
+
+.toast__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Sheets (rendered inside #sheet-root, clipped to the frame) ── */
+.sheet-root {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.sheet-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(0, 0, 0, 0.68);
+  pointer-events: auto;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  max-height: calc(100% - 20px - var(--safe-top));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  background: #111113;
+  border: 1px solid #2a2a2f;
+  border-bottom: none;
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -26px 60px rgba(0, 0, 0, 0.7);
+  padding-bottom: var(--safe-bottom);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.sheet__grabber {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: #3d3d43;
+  margin: 10px auto 2px;
+  flex-shrink: 0;
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px 8px;
+  flex-shrink: 0;
+}
+
+.sheet__head--compact {
+  justify-content: flex-end;
+  padding: 4px 14px 0;
+}
+
+.sheet__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sheet__title {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: #ffffff;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 8px 20px 20px;
+}
+
+.sheet__body::-webkit-scrollbar {
+  display: none;
+}
+
+.sheet__footer {
+  flex-shrink: 0;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--line-soft);
+  background: #111113;
+}
+
+.search-screen,
+.prices-screen,
+.alerts-screen {
+  background: #000000;
+}
+
+.search-scroll,
+.prices-scroll,
+.alerts-scroll {
+  scroll-padding-top: 12px;
+}
