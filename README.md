@@ -101,3 +101,44 @@ pnpm preview
 - Live radar motion is simulated from deterministic flight seeds in real time; plug a real status provider via `VITE_FLIGHT_STATUS_PROVIDER` for live telemetry.
 - The radar map is a bundled offline vector map (no external tile SDK required).
 - For native store packaging, wrap the `dist/` build with Capacitor (or a native shell) and move live API calls behind a server-side proxy.
+
+## Firebase + Supabase
+
+The app includes optional Firebase and Supabase integrations (no-op when env vars are not set):
+
+- **Supabase** (`src/services/supabase/`): client + best-effort state sync (`vaanam_user_state` table) for search/watch/alerts/settings when a user is signed in.
+- **Firebase** (`src/services/firebase/`): Firebase app init + Analytics (when supported/configured).
+
+Configure via `.env` (see `.env.example`):
+
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`
+
+Suggested Supabase table:
+
+```sql
+create table public.vaanam_user_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  state jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.vaanam_user_state enable row level security;
+create policy "own state" on public.vaanam_user_state
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+
+## Android APK (Capacitor)
+
+This repo includes a Capacitor Android project (`android/`) and a GitHub Actions workflow to build a debug APK.
+
+Local (requires Android Studio / Android SDK + JDK):
+
+```bash
+pnpm install
+pnpm build
+pnpm exec capacitor sync android
+cd android && ./gradlew assembleDebug
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or trigger the **Build Android APK** workflow in GitHub Actions (`.github/workflows/android-apk.yml`) and download the `vaanam-debug-apk` artifact.

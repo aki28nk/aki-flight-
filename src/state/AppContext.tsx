@@ -32,6 +32,7 @@ import type {
   TabId,
   ToastMessage,
 } from './types';
+import { isSupabaseConfigured, pullStateFromSupabase, pushStateToSupabase } from '../services/supabase/sync';
 
 const STORAGE_KEY = 'vaanam.state.v2';
 const VALID_TABS: TabId[] = ['search', 'prices', 'map', 'alerts'];
@@ -235,6 +236,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Storage can be unavailable in private / sandboxed contexts; state still works in memory.
     }
   }, [state]);
+
+  // Optional Supabase cloud sync (no-op unless VITE_SUPABASE_* is configured and a user is signed in).
+  const cloudHydratedRef = useRef(false);
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void pullStateFromSupabase().then((remote) => {
+      if (cancelled || !remote) return;
+      cloudHydratedRef.current = true;
+      setState((prev) => ({
+        ...prev,
+        ...remote,
+        search: { ...prev.search, ...(remote.search ?? {}) },
+        notifications: { ...prev.notifications, ...(remote.notifications ?? {}) },
+      }));
+    }).catch(() => {
+      // Cloud sync is best-effort; local state remains authoritative.
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const timer = window.setTimeout(() => {
+      void pushStateToSupabase({
+        search: state.search,
+        alerts: state.alerts,
+        watched: state.watched,
+        notifications: state.notifications,
+        mapLayer: state.mapLayer,
+      }).catch(() => {
+        // best-effort
+      });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [state.search, state.alerts, state.watched, state.notifications, state.mapLayer]);
 
   // Keep tab in sync with the hash so browser back/forward and deep links work.
   useEffect(() => {
