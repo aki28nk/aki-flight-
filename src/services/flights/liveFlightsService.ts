@@ -1,31 +1,19 @@
-import { buildMockLiveFlights } from '../../data/mockFlights';
 import { appConfig, isLiveFlightsEnabled } from '../config';
 import { todayISO } from '../../utils/dates';
 import { createFlightAdapter } from './providers';
-import type {
-  FlightAdapter,
-  FlightLookup,
-  LiveFlight,
-  LiveFlightPatch,
-  LiveFlightsResult,
-} from './types';
+import type { FlightAdapter, FlightLookup, LiveFlight, LiveFlightPatch, LiveFlightsResult } from './types';
+import { fetchOpenSkyFlights } from '../opensky/openSkyService';
 
-/** Flights refreshed from the live provider when live mode is enabled. */
-const LIVE_LOOKUPS: FlightLookup[] = [
-  { flightNumber: 'AI 129', callsign: 'AIC129', origin: 'MAA', destination: 'LHR' },
-  { flightNumber: 'EK 565', callsign: 'UAE565', origin: 'BLR', destination: 'DXB' },
-];
+const LIVE_LOOKUPS: FlightLookup[] = [];
 
 let cachedResult: LiveFlightsResult | null = null;
+let cacheAt = 0;
+const TTL = 30_000;
 
 function applyPatch(flight: LiveFlight, patch: LiveFlightPatch, nowMs: number): LiveFlight {
   const progress = patch.progress ?? flight.progress;
   const durationSec = flight.durationMin * 60;
-  const etaSeconds =
-    patch.etaSeconds !== undefined
-      ? Math.max(0, patch.etaSeconds)
-      : Math.max(0, Math.round((1 - progress) * durationSec));
-
+  const etaSeconds = patch.etaSeconds !== undefined ? Math.max(0, patch.etaSeconds) : Math.max(0, Math.round((1 - progress) * durationSec));
   return {
     ...flight,
     origin: patch.origin ?? flight.origin,
@@ -45,16 +33,11 @@ function applyPatch(flight: LiveFlight, patch: LiveFlightPatch, nowMs: number): 
   };
 }
 
-async function enrichWithLiveProvider(
-  adapter: FlightAdapter,
-  baseline: LiveFlight[],
-  nowMs: number,
-  isoDate: string,
-): Promise<{ flights: LiveFlight[]; applied: number }> {
+async function enrichWithLiveProvider(adapter: FlightAdapter, baseline: LiveFlight[], nowMs: number, isoDate: string): Promise<{ flights: LiveFlight[]; applied: number }> {
+  if (LIVE_LOOKUPS.length === 0) return { flights: baseline, applied: 0 };
   const results = await Promise.allSettled(
     LIVE_LOOKUPS.map(async (lookup) => ({ lookup, patch: await adapter.fetchFlight(lookup, isoDate) })),
   );
-
   let applied = 0;
   const patches = new Map<string, LiveFlightPatch>();
   for (const result of results) {
@@ -63,94 +46,71 @@ async function enrichWithLiveProvider(
       patches.set(key, { ...result.value.patch, flightNumber: result.value.lookup.flightNumber });
     }
   }
-
   const flights = baseline.map((flight) => {
     const patch = patches.get(flight.id);
     if (!patch) return flight;
     applied += 1;
     return applyPatch(flight, patch, nowMs);
   });
-
   return { flights, applied };
 }
 
-/**
- * Live radar dataset.
- * · Demo mode → simulated global traffic from bundled seeds, extrapolated in real time.
- * · Live mode  → tracked flights are refreshed from the configured provider and merged
- *                with the simulated traffic; any failure falls back cleanly to demo data.
- */
 export async function getLiveFlights(options: { force?: boolean; now?: number } = {}): Promise<LiveFlightsResult> {
-  if (!options.force && cachedResult) return cachedResult;
-
   const nowMs = options.now ?? Date.now();
-  const baseline = buildMockLiveFlights(nowMs);
-  const demo: LiveFlightsResult = {
-    flights: baseline,
-    meta: { source: 'mock', provider: 'Vaanam demo radar', updatedAt: new Date(nowMs).toISOString() },
-  };
+  if (!options.force && cachedResult && nowMs - cacheAt < TTL) return cachedResult;
+
+  // Primary real source: OpenSky public state vectors (no key required).
+  try {
+    const flights = await fetchOpenSkyFlights();
+    const result: LiveFlightsResult = {
+      flights,
+      meta: { source: 'live', provider: 'OpenSky Network', updatedAt: new Date(nowMs).toISOString() },
+    };
+    cachedResult = result;
+    cacheAt = nowMs;
+    return result;
+  } catch (error) {
+    // fall through to configured provider / empty
+  }
 
   const adapter = isLiveFlightsEnabled() ? createFlightAdapter(appConfig.flights.provider) : null;
-  if (!adapter) {
-    cachedResult = demo;
-    return demo;
+  if (adapter) {
+    try {
+      const { flights, applied } = await enrichWithLiveProvider(adapter, [], nowMs, todayISO());
+      if (applied > 0) {
+        const result: LiveFlightsResult = { flights, meta: { source: 'live', provider: adapter.id, updatedAt: new Date(nowMs).toISOString() } };
+        cachedResult = result;
+        cacheAt = nowMs;
+        return result;
+      }
+    } catch {
+      // ignore
+    }
   }
 
-  try {
-    const { flights, applied } = await enrichWithLiveProvider(adapter, baseline, nowMs, todayISO());
-    if (applied === 0) {
-      const fallback: LiveFlightsResult = {
-        flights: baseline,
-        meta: {
-          source: 'mock-fallback',
-          provider: adapter.id,
-          updatedAt: new Date(nowMs).toISOString(),
-          notice: `${adapter.id} returned no matching flights — showing demo radar`,
-        },
-      };
-      cachedResult = fallback;
-      return fallback;
-    }
-    const live: LiveFlightsResult = {
-      flights,
-      meta: { source: 'live', provider: adapter.id, updatedAt: new Date(nowMs).toISOString() },
-    };
-    cachedResult = live;
-    return live;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Provider unavailable';
-    const fallback: LiveFlightsResult = {
-      flights: baseline,
-      meta: {
-        source: 'mock-fallback',
-        provider: adapter.id,
-        updatedAt: new Date(nowMs).toISOString(),
-        notice: `${adapter.id} unavailable (${message}) — showing demo radar`,
-      },
-    };
-    cachedResult = fallback;
-    return fallback;
-  }
+  const empty: LiveFlightsResult = {
+    flights: [],
+    meta: { source: 'mock', provider: 'No live source available', updatedAt: new Date(nowMs).toISOString(), notice: 'Live flight feed unavailable right now.' },
+  };
+  cachedResult = empty;
+  cacheAt = nowMs;
+  return empty;
 }
 
-export function getInstantLiveFlights(nowMs = Date.now()): LiveFlight[] {
-  return cachedResult?.flights ?? buildMockLiveFlights(nowMs);
+export function getInstantLiveFlights(_nowMs = Date.now()): LiveFlight[] {
+  return cachedResult?.flights ?? [];
 }
 
 export function clearFlightCache(): void {
   cachedResult = null;
+  cacheAt = 0;
 }
 
-export interface EffectiveFlightState {
-  progress: number;
-  etaSeconds: number;
-  arrived: boolean;
-}
+export interface EffectiveFlightState { progress: number; etaSeconds: number; arrived: boolean; }
 
-/** Extrapolate a flight snapshot to `nowMs` so icons drift and ETAs tick in real time. */
 export function effectiveFlightState(flight: LiveFlight, nowMs: number): EffectiveFlightState {
   const elapsedSec = Math.max(0, (nowMs - flight.sampledAt) / 1000);
-  const totalSec = flight.durationMin * 60;
+  const totalSec = Math.max(1, flight.durationMin * 60);
   const progress = Math.min(0.9995, flight.progress + elapsedSec / totalSec);
   const etaSeconds = Math.max(0, flight.etaSeconds - elapsedSec);
   return { progress, etaSeconds, arrived: etaSeconds <= 0 };

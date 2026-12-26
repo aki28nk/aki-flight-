@@ -1,31 +1,34 @@
 # Vaanam : Flight Tracker
 
-**Vaanam** is an iOS-first, installable PWA flight companion with a true AMOLED-black monochrome UI, Nothing OS-inspired dot-matrix accents, and four interactive screens: **Search**, **Prices & Forecast**, **Live Radar Map**, and **Alerts & Live Status**.
+**Vaanam** is an iOS-first, installable PWA + Capacitor Android flight companion with a true AMOLED-black monochrome UI, Nothing OS-inspired accents, and five core areas: **Search**, **Prices & Forecast**, **Live Map**, **Alerts & Live Status**, and **Settings**.
 
 Built with React + TypeScript + Vite and shipped as a single-file production build (`dist/index.html`) for easy preview and static hosting.
 
-## Screens
+## What’s included
 
-- **Home & Search** — brand header, monochrome world hero route arc, Round Trip / One Way pill, FROM/TO airport fields with city/place auto-resolve (IATA, airport name, "Auto-resolved"), swap, date/passenger/class pickers, and a `SEARCH FLIGHTS` CTA.
-- **Prices & Forecast** — route fare summary (`₹48,200 ($580)`), "Lowest in 30 days" badge, 14-day dot-matrix bar forecast with dotted trendline and selectable day detail, airline offers (Air India / Emirates / British Airways), fare detail sheet, and "Watch this route".
-- **Live Radar Map** — flat 2D dark Mercator world (offline vector, no map SDK/tiles), live aircraft icons rotated by heading, selected-flight dashed great-circle route, search, `+ / −` zoom, map-style layers (Standard / Minimal / Terrain), and a floating flight telemetry card.
-- **Alerts & Live Status** — active Live Activity card with a real-time countdown/progress, price-drop/delay alerts (dismiss / mark read), watched routes with status toggle, and local notification settings.
+- **Intro + splash** — first-run intro and animated splash/flight launch motion.
+- **Home & Search** — Round Trip / One Way, stops filter (any/nonstop/1 stop), FROM/TO airport fields with auto-resolve, date/passenger/class pickers, and animated search launch.
+- **Prices & Forecast** — fare summary, 14-day forecast, filter/sort (price/duration/departure/stops), best/current fare view, watch-route alerts, and currency-converted display.
+- **Live Radar Map** — real map using free/open-source **OpenStreetMap** tiles (Leaflet) plus live flight states from **OpenSky Network** (no API key). Tap/click a plane to track it; flight card shows live details.
+- **Alerts & Live Status** — watched routes and alert center (price/status) with live-tracked flight panel.
+- **Settings (full screen)** — currency conversion, mini expenses tracker, notification toggles, app info, reset, and in-app APK update check.
+- **Android native (Capacitor)** — home-screen widget, live tracking notification, and GitHub Releases update check/open.
 
 ## Design
 
-- True AMOLED background `#000000`; matte cards `#0F0F10 / #141416`; `1px` hairline borders.
-- **No full-page frosted glass.** Blur is used only on the floating bottom navigation pill (`backdrop-filter` on `.bottom-nav`). Sheets, dropdowns, cards, and overlays are opaque matte surfaces.
-- Typography: Inter / Inter Tight (UI) + Doto (dot-matrix accents for prices, IATA codes, forecast).
-- High-contrast white/silver primary actions with black text.
-- Floating bottom nav: **Search**, **Prices**, **Live Map**, **Alerts** (with unread badge).
+- True AMOLED background `#000000`; matte cards and `1px` hairlines.
+- Blur used only for the floating bottom navigation pill (no full-page frosted glass).
+- Typography: Inter / Inter Tight + Doto accents.
 
 ## Tech
 
 - React 19, TypeScript, Vite 8
-- Framer Motion (spring transitions / sheets)
-- `vite-plugin-singlefile` for a fully inlined production `dist/index.html`
-- Local fonts via `@fontsource-variable` (latin + latin-ext, includes `₹`)
-- Offline radar geography prebuilt from `world-atlas` + `d3-geo` + `topojson-client`
+- Framer Motion
+- Leaflet + OpenStreetMap (free/open-source map)
+- OpenSky Network public states (live flight feed, free)
+- Capacitor 6 Android project
+- Firebase (optional analytics/init) + Supabase (optional state sync hooks)
+- `vite-plugin-singlefile` for inlined production `dist/index.html`
 
 ## Project structure
 
@@ -51,27 +54,17 @@ public/
   icons/                app icons
 ```
 
-## Data & live API configuration
+## Data & live sources
 
-The app runs **fully on realistic mock data by default** (no keys required).
+- **Live flights/map**: OpenSky Network public state vectors + OpenStreetMap tiles (free/open-source). No API key required for the default live map.
+- **Fares**: live fare provider hooks remain supported (Amadeus-compatible proxy, Travelpayouts/Aviasales, etc.). If no live fare provider is configured, the app shows fare estimates (clearly labeled) instead of fake demo bookings.
+- **No seeded demo alerts/watches**: alerts and watched routes are created by user actions.
 
-Live providers are wired behind service wrappers and selected by env vars. Copy `.env.example` to `.env` and fill in the values you use. **Never expose real API keys in client-side production code** — proxy live fare/flight requests through your own backend.
+Copy `.env.example` to `.env` for optional providers/integrations. **Never expose real API keys in client-side production code** — proxy private APIs through your own backend.
 
 ```bash
 cp .env.example .env
 ```
-
-Supported env vars (see `.env.example`):
-
-- `VITE_FLIGHT_STATUS_PROVIDER` = `mock` | `aerodatabox` | `flightaware` | `aviationstack`
-- `VITE_AERODATABOX_API_KEY` / `VITE_AERODATABOX_API_HOST`
-- `VITE_FLIGHTAWARE_API_KEY`
-- `VITE_AVIATIONSTACK_API_KEY`
-- `VITE_FARES_PROVIDER` = `mock` | `skyscanner` | `duffel` | `travelpayouts`
-- `VITE_SKYSCANNER_API_KEY` / `VITE_DUFFEL_API_KEY` / `VITE_TRAVELPAYOUTS_TOKEN` / `VITE_TRAVELPAYOUTS_MARKER`
-- `VITE_AIRPORTS_PROVIDER` = `local` | `live`
-- `VITE_GEOCODING_PROVIDER` = `local` | `nominatim` | `mapbox` | `google`
-- `VITE_MAPBOX_ACCESS_TOKEN` / `VITE_GOOGLE_MAPS_API_KEY`
 
 ## Run locally
 

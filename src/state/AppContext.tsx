@@ -1,49 +1,23 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addDays, startOfDay, toISODate, todayISO } from '../utils/dates';
 import { labelForAirport } from '../services/airports/airportResolver';
 import { getAirport } from '../data/airports';
-import {
-  DEFAULT_NOTIFICATION_SETTINGS,
-  DEMO_WATCHED_ROUTES,
-  createDemoAlerts,
-  type NotificationSettings,
-  type PriceAlert,
-  type WatchedRoute,
-  type WatchStatus,
-} from '../data/mockAlerts';
+import { DEFAULT_NOTIFICATION_SETTINGS, type NotificationSettings, type PriceAlert, type WatchedRoute, type WatchStatus } from '../data/mockAlerts';
 import { getFareSnapshot, getInstantFareSnapshot } from '../services/fares/fareService';
 import type { FareRequest, FareSnapshot } from '../services/fares/types';
 import { getInstantLiveFlights, getLiveFlights } from '../services/flights/liveFlightsService';
 import type { FlightSourceMeta, LiveFlight } from '../services/flights/types';
-import type {
-  MapLayerId,
-  PersistentState,
-  RouteSearchOptions,
-  SearchFormState,
-  TabId,
-  ToastMessage,
-} from './types';
+import type { MapLayerId, PersistentState, RouteSearchOptions, SearchFormState, TabId, ToastMessage, ExpenseEntry } from './types';
 import { isSupabaseConfigured, pullStateFromSupabase, pushStateToSupabase } from '../services/supabase/sync';
+import { fallbackRates, getRates, type CurrencyCode } from '../services/currency/currencyService';
 
-const STORAGE_KEY = 'vaanam.state.v2';
-const VALID_TABS: TabId[] = ['search', 'prices', 'map', 'alerts'];
-const VALID_LAYERS: MapLayerId[] = ['standard', 'minimal', 'terrain'];
+const STORAGE_KEY = 'vaanam.state.v3';
+const VALID_TABS: TabId[] = ['search', 'prices', 'map', 'alerts', 'settings'];
+const VALID_LAYERS: MapLayerId[] = ['standard', 'satellite'];
 
 function defaultDates(): { departDate: string; returnDate: string } {
   const today = startOfDay(new Date());
-  return {
-    departDate: toISODate(addDays(today, 7)),
-    returnDate: toISODate(addDays(today, 14)),
-  };
+  return { departDate: toISODate(addDays(today, 7)), returnDate: toISODate(addDays(today, 14)) };
 }
 
 export function createInitialState(): PersistentState {
@@ -52,20 +26,24 @@ export function createInitialState(): PersistentState {
     tab: 'search',
     search: {
       tripType: 'round',
-      fromQuery: 'Chennai, India',
-      toQuery: 'London, UK',
-      fromAirport: 'MAA',
-      toAirport: 'LHR',
+      fromQuery: '',
+      toQuery: '',
+      fromAirport: null,
+      toAirport: null,
       departDate: dates.departDate,
       returnDate: dates.returnDate,
       passengers: 1,
       cabin: 'Economy',
+      stops: 'any',
     },
-    selectedFlightId: 'AI129',
+    selectedFlightId: null,
     mapLayer: 'standard',
-    alerts: createDemoAlerts(new Date()),
-    watched: DEMO_WATCHED_ROUTES,
+    alerts: [],
+    watched: [],
     notifications: DEFAULT_NOTIFICATION_SETTINGS,
+    currency: 'INR',
+    expenses: [],
+    hasSeenIntro: false,
   };
 }
 
@@ -78,49 +56,41 @@ function tabFromHash(): TabId | null {
 function readPersistedState(): PersistentState {
   const base = createInitialState();
   if (typeof window === 'undefined') return base;
-
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
+    if (!raw) {
+      const tab = tabFromHash();
+      return tab ? { ...base, tab } : base;
+    }
     const parsed = JSON.parse(raw) as Partial<PersistentState>;
     const today = todayISO();
     const search: SearchFormState = { ...base.search, ...(parsed.search ?? {}) };
-
-    // Guard against stale / corrupted persisted values.
-    if (!search.fromAirport || !getAirport(search.fromAirport)) {
-      search.fromAirport = base.search.fromAirport;
-      search.fromQuery = base.search.fromQuery;
-    }
-    if (!search.toAirport || !getAirport(search.toAirport)) {
-      search.toAirport = base.search.toAirport;
-      search.toQuery = base.search.toQuery;
-    }
-    if (!search.departDate || search.departDate < today) {
-      const fresh = defaultDates();
-      search.departDate = fresh.departDate;
-      search.returnDate = fresh.returnDate;
-    }
-    if (!search.returnDate || search.returnDate <= search.departDate) {
-      search.returnDate = toISODate(addDays(new Date(`${search.departDate}T12:00:00`), 7));
-    }
+    if (!search.fromAirport || !getAirport(search.fromAirport)) { search.fromAirport = null; search.fromQuery = ''; }
+    if (!search.toAirport || !getAirport(search.toAirport)) { search.toAirport = null; search.toQuery = ''; }
+    if (!search.departDate || search.departDate < today) { const fresh = defaultDates(); search.departDate = fresh.departDate; search.returnDate = fresh.returnDate; }
+    if (!search.returnDate || search.returnDate <= search.departDate) search.returnDate = toISODate(addDays(new Date(`${search.departDate}T12:00:00`), 7));
     search.passengers = Math.min(9, Math.max(1, Number(search.passengers) || 1));
     if (!['Economy', 'Business', 'First'].includes(search.cabin)) search.cabin = 'Economy';
     if (!['round', 'oneway'].includes(search.tripType)) search.tripType = 'round';
-
+    if (!['any', 'nonstop', '1stop'].includes(search.stops)) search.stops = 'any';
     const tab = tabFromHash() ?? (VALID_TABS.includes(parsed.tab as TabId) ? (parsed.tab as TabId) : base.tab);
     const mapLayer = VALID_LAYERS.includes(parsed.mapLayer as MapLayerId) ? (parsed.mapLayer as MapLayerId) : base.mapLayer;
-    const alerts = Array.isArray(parsed.alerts) && parsed.alerts.length > 0 ? (parsed.alerts as PriceAlert[]) : base.alerts;
-    const watched = Array.isArray(parsed.watched) ? (parsed.watched as WatchedRoute[]) : base.watched;
+    const alerts = Array.isArray(parsed.alerts) ? (parsed.alerts as PriceAlert[]) : [];
+    const watched = Array.isArray(parsed.watched) ? (parsed.watched as WatchedRoute[]) : [];
     const notifications: NotificationSettings = { ...base.notifications, ...(parsed.notifications ?? {}) };
-
+    const expenses = Array.isArray(parsed.expenses) ? (parsed.expenses as ExpenseEntry[]) : [];
+    const currency = (['INR','USD','EUR','GBP','AED','SGD'] as string[]).includes(String(parsed.currency)) ? (parsed.currency as CurrencyCode) : 'INR';
     return {
       tab,
       search,
-      selectedFlightId: typeof parsed.selectedFlightId === 'string' ? parsed.selectedFlightId : base.selectedFlightId,
+      selectedFlightId: typeof parsed.selectedFlightId === 'string' ? parsed.selectedFlightId : null,
       mapLayer,
       alerts,
       watched,
       notifications,
+      currency,
+      expenses,
+      hasSeenIntro: Boolean(parsed.hasSeenIntro),
     };
   } catch {
     return base;
@@ -137,34 +107,40 @@ export function buildFareRequest(search: SearchFormState): FareRequest | null {
     tripType: search.tripType,
     cabin: search.cabin,
     passengers: search.passengers,
+    stops: search.stops,
   };
 }
 
 export interface AppContextValue {
   state: PersistentState;
-  fare: FareSnapshot;
-  fareRequest: FareRequest;
+  fare: FareSnapshot | null;
+  fareRequest: FareRequest | null;
   flights: LiveFlight[];
   flightMeta: FlightSourceMeta;
-  selectedFlight: LiveFlight;
+  selectedFlight: LiveFlight | null;
   toast: ToastMessage | null;
+  rates: Record<CurrencyCode, number>;
   setTab: (tab: TabId) => void;
   updateSearch: (patch: Partial<SearchFormState>) => void;
   swapAirports: () => void;
   searchRoute: (originIata: string, destinationIata: string, options?: RouteSearchOptions) => void;
-  selectFlight: (flightId: string) => void;
+  selectFlight: (flightId: string | null) => void;
   openFlightOnMap: (flightId: string) => void;
   setMapLayer: (layer: MapLayerId) => void;
   markAlertRead: (alertId: string) => void;
   markAllAlertsRead: () => void;
-  restoreAlerts: () => void;
   dismissAlert: (alertId: string) => void;
   toggleWatchStatus: (watchedId: string) => void;
   addWatchedRoute: (origin: string, destination: string, fareINR: number, status?: WatchStatus) => void;
   removeWatchedRoute: (watchedId: string) => void;
   setNotification: (key: keyof NotificationSettings, value: boolean) => void;
-  resetDemoData: () => void;
+  resetAppData: () => void;
   showToast: (message: string) => void;
+  setCurrency: (currency: CurrencyCode) => void;
+  addExpense: (entry: Omit<ExpenseEntry, 'id' | 'createdAt'>) => void;
+  removeExpense: (id: string) => void;
+  completeIntro: () => void;
+  refreshFlights: (force?: boolean) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -173,109 +149,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistentState>(readPersistedState);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const [rates, setRates] = useState<Record<CurrencyCode, number>>(fallbackRates());
 
-  const fareRequest = useMemo<FareRequest>(() => {
-    return (
-      buildFareRequest(state.search) ?? {
-        origin: 'MAA',
-        destination: 'LHR',
-        departDate: state.search.departDate,
-        returnDate: state.search.returnDate,
-        tripType: state.search.tripType,
-        cabin: state.search.cabin,
-        passengers: state.search.passengers,
-      }
-    );
-  }, [state.search]);
+  useEffect(() => { void getRates().then(setRates); }, []);
 
-  const requestKey = `${fareRequest.origin}|${fareRequest.destination}|${fareRequest.departDate}|${fareRequest.returnDate ?? ''}|${fareRequest.tripType}|${fareRequest.cabin}|${fareRequest.passengers}`;
+  const fareRequest = useMemo<FareRequest | null>(() => buildFareRequest(state.search), [state.search]);
+  const requestKey = fareRequest
+    ? `${fareRequest.origin}|${fareRequest.destination}|${fareRequest.departDate}|${fareRequest.returnDate ?? ''}|${fareRequest.tripType}|${fareRequest.cabin}|${fareRequest.passengers}|${fareRequest.stops}`
+    : 'none';
 
-  const [fare, setFare] = useState<FareSnapshot>(() => {
-    const instant = getInstantFareSnapshot(fareRequest);
-    return instant;
-  });
+  const [fare, setFare] = useState<FareSnapshot | null>(() => (fareRequest ? getInstantFareSnapshot(fareRequest) : null));
 
-  // Refresh fares (instant for demo, async for live providers with graceful fallback).
   useEffect(() => {
     let cancelled = false;
+    if (!fareRequest) { setFare(null); return; }
     setFare(getInstantFareSnapshot(fareRequest));
-
-    getFareSnapshot(fareRequest).then((next) => {
-      if (!cancelled) setFare(next);
-    });
-    return () => {
-      cancelled = true;
-    };
+    getFareSnapshot(fareRequest).then((next) => { if (!cancelled) setFare(next); });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 
   const [flights, setFlights] = useState<LiveFlight[]>(() => getInstantLiveFlights(Date.now()));
-  const [flightMeta, setFlightMeta] = useState<FlightSourceMeta>({
-    source: 'mock',
-    provider: 'Vaanam demo radar',
-    updatedAt: new Date().toISOString(),
-  });
+  const [flightMeta, setFlightMeta] = useState<FlightSourceMeta>({ source: 'mock', provider: 'Loading live flights…', updatedAt: new Date().toISOString() });
 
-  useEffect(() => {
-    let cancelled = false;
-    getLiveFlights().then((result) => {
-      if (cancelled) return;
-      setFlights(result.flights);
-      setFlightMeta(result.meta);
-    });
-    return () => {
-      cancelled = true;
-    };
+  const refreshFlights = useCallback(async (force = false) => {
+    const result = await getLiveFlights({ force });
+    setFlights(result.flights);
+    setFlightMeta(result.meta);
   }, []);
 
-  // Persist core state across reloads.
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage can be unavailable in private / sandboxed contexts; state still works in memory.
-    }
+    void refreshFlights(true);
+    const id = window.setInterval(() => { void refreshFlights(false); }, 30000);
+    return () => window.clearInterval(id);
+  }, [refreshFlights]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
   }, [state]);
 
-  // Optional Supabase cloud sync (no-op unless VITE_SUPABASE_* is configured and a user is signed in).
-  const cloudHydratedRef = useRef(false);
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
     void pullStateFromSupabase().then((remote) => {
       if (cancelled || !remote) return;
-      cloudHydratedRef.current = true;
-      setState((prev) => ({
-        ...prev,
-        ...remote,
-        search: { ...prev.search, ...(remote.search ?? {}) },
-        notifications: { ...prev.notifications, ...(remote.notifications ?? {}) },
-      }));
-    }).catch(() => {
-      // Cloud sync is best-effort; local state remains authoritative.
-    });
-    return () => {
-      cancelled = true;
-    };
+      setState((prev) => ({ ...prev, ...remote, search: { ...prev.search, ...(remote.search ?? {}) }, notifications: { ...prev.notifications, ...(remote.notifications ?? {}) } }));
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const timer = window.setTimeout(() => {
-      void pushStateToSupabase({
-        search: state.search,
-        alerts: state.alerts,
-        watched: state.watched,
-        notifications: state.notifications,
-        mapLayer: state.mapLayer,
-      }).catch(() => {
-        // best-effort
-      });
+      void pushStateToSupabase({ search: state.search, alerts: state.alerts, watched: state.watched, notifications: state.notifications, mapLayer: state.mapLayer }).catch(() => {});
     }, 900);
     return () => window.clearTimeout(timer);
   }, [state.search, state.alerts, state.watched, state.notifications, state.mapLayer]);
 
-  // Keep tab in sync with the hash so browser back/forward and deep links work.
   useEffect(() => {
     const onHashChange = () => {
       const tab = tabFromHash();
@@ -289,26 +219,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const next: ToastMessage = { id: Date.now(), message };
     setToast(next);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => {
-      setToast((current) => (current?.id === next.id ? null : current));
-    }, 2600);
+    toastTimer.current = window.setTimeout(() => { setToast((current) => (current?.id === next.id ? null : current)); }, 2600);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    };
-  }, []);
+  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
 
   const setTab = useCallback((tab: TabId) => {
     setState((prev) => (prev.tab === tab ? prev : { ...prev, tab }));
     const targetHash = `#/${tab}`;
     if (window.location.hash !== targetHash) {
-      try {
-        window.history.replaceState(null, '', targetHash);
-      } catch {
-        // Sandboxed previews may block history updates; in-memory navigation still works.
-      }
+      try { window.history.replaceState(null, '', targetHash); } catch { /* ignore */ }
     }
   }, []);
 
@@ -329,207 +249,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const searchRoute = useCallback(
-    (originIata: string, destinationIata: string, options: RouteSearchOptions = {}) => {
-      const origin = getAirport(originIata);
-      const destination = getAirport(destinationIata);
-      if (!origin || !destination) return;
+  const searchRoute = useCallback((originIata: string, destinationIata: string, options?: RouteSearchOptions) => {
+    setState((prev) => ({
+      ...prev,
+      tab: 'prices',
+      search: {
+        ...prev.search,
+        fromAirport: originIata,
+        toAirport: destinationIata,
+        fromQuery: getAirport(originIata) ? labelForAirport(getAirport(originIata)!) : originIata,
+        toQuery: getAirport(destinationIata) ? labelForAirport(getAirport(destinationIata)!) : destinationIata,
+        ...(options?.cabin ? { cabin: options.cabin } : {}),
+        ...(options?.passengers ? { passengers: options.passengers } : {}),
+        ...(options?.tripType ? { tripType: options.tripType } : {}),
+      },
+    }));
+    try { window.history.replaceState(null, '', '#/prices'); } catch { /* ignore */ }
+  }, []);
 
-      setState((prev) => {
-        const today = todayISO();
-        const depart = prev.search.departDate >= today ? prev.search.departDate : toISODate(addDays(startOfDay(new Date()), 7));
-        const returnDate = prev.search.returnDate > depart ? prev.search.returnDate : toISODate(addDays(new Date(`${depart}T12:00:00`), 7));
-        return {
-          ...prev,
-          tab: 'prices',
-          search: {
-            ...prev.search,
-            fromAirport: origin.iata,
-            toAirport: destination.iata,
-            fromQuery: labelForAirport(origin),
-            toQuery: labelForAirport(destination),
-            departDate: depart,
-            returnDate,
-            cabin: options.cabin ?? prev.search.cabin,
-            passengers: options.passengers ?? prev.search.passengers,
-            tripType: options.tripType ?? prev.search.tripType,
-          },
-        };
-      });
-      try {
-        window.history.replaceState(null, '', '#/prices');
-      } catch {
-        // ignore sandboxed history errors
-      }
-    },
-    [],
-  );
-
-  const selectFlight = useCallback((flightId: string) => {
+  const selectFlight = useCallback((flightId: string | null) => {
     setState((prev) => ({ ...prev, selectedFlightId: flightId }));
   }, []);
 
   const openFlightOnMap = useCallback((flightId: string) => {
     setState((prev) => ({ ...prev, selectedFlightId: flightId, tab: 'map' }));
-    try {
-      window.history.replaceState(null, '', '#/map');
-    } catch {
-      // ignore
-    }
+    try { window.history.replaceState(null, '', '#/map'); } catch { /* ignore */ }
   }, []);
 
-  const setMapLayer = useCallback((layer: MapLayerId) => {
-    setState((prev) => ({ ...prev, mapLayer: layer }));
-  }, []);
-
-  const markAlertRead = useCallback((alertId: string) => {
-    setState((prev) => ({
-      ...prev,
-      alerts: prev.alerts.map((alert) => (alert.id === alertId ? { ...alert, unread: false } : alert)),
-    }));
-  }, []);
-
-  const markAllAlertsRead = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      alerts: prev.alerts.map((alert) => ({ ...alert, unread: false })),
-    }));
-  }, []);
-
-  const restoreAlerts = useCallback(() => {
-    setState((prev) => ({ ...prev, alerts: createDemoAlerts(new Date()) }));
-  }, []);
-
-  const dismissAlert = useCallback((alertId: string) => {
-    setState((prev) => ({ ...prev, alerts: prev.alerts.filter((alert) => alert.id !== alertId) }));
-  }, []);
+  const setMapLayer = useCallback((layer: MapLayerId) => { setState((prev) => ({ ...prev, mapLayer: layer })); }, []);
+  const markAlertRead = useCallback((alertId: string) => { setState((prev) => ({ ...prev, alerts: prev.alerts.map((a) => a.id === alertId ? { ...a, unread: false } : a) })); }, []);
+  const markAllAlertsRead = useCallback(() => { setState((prev) => ({ ...prev, alerts: prev.alerts.map((a) => ({ ...a, unread: false })) })); }, []);
+  const dismissAlert = useCallback((alertId: string) => { setState((prev) => ({ ...prev, alerts: prev.alerts.filter((a) => a.id !== alertId) })); }, []);
 
   const toggleWatchStatus = useCallback((watchedId: string) => {
-    setState((prev) => ({
-      ...prev,
-      watched: prev.watched.map((item) =>
-        item.id === watchedId
-          ? { ...item, status: item.status === 'watching' ? 'set-alert' : 'watching' }
-          : item,
-      ),
-    }));
+    setState((prev) => ({ ...prev, watched: prev.watched.map((item) => item.id === watchedId ? { ...item, status: item.status === 'watching' ? 'set-alert' : 'watching' } : item) }));
   }, []);
 
-  const addWatchedRoute = useCallback(
-    (origin: string, destination: string, fareINR: number, status: WatchStatus = 'watching'): void => {
-      setState((prev) => {
-        const existing = prev.watched.find((item) => item.origin === origin && item.destination === destination);
-        if (existing) {
-          return {
-            ...prev,
-            watched: prev.watched.map((item) =>
-              item.id === existing.id ? { ...item, status, fareINR, cabin: prev.search.cabin, passengers: prev.search.passengers } : item,
-            ),
-          };
-        }
-        const next: WatchedRoute = {
-          id: `watch-${origin.toLowerCase()}-${destination.toLowerCase()}`,
-          origin,
-          destination,
-          fareINR,
-          status,
-          trendPct: -1.8,
-          note: 'Tracking 14-day forecast',
-          cabin: prev.search.cabin,
-          passengers: prev.search.passengers,
-        };
-        return { ...prev, watched: [next, ...prev.watched] };
-      });
-    },
-    [],
-  );
+  const addWatchedRoute = useCallback((origin: string, destination: string, fareINR: number, status: WatchStatus = 'watching') => {
+    setState((prev) => {
+      const exists = prev.watched.some((w) => w.origin === origin && w.destination === destination);
+      if (exists) return prev;
+      const item: WatchedRoute = { id: `watch-${origin}-${destination}-${Date.now()}`, origin, destination, fareINR, status, trendPct: 0, note: 'Watching live prices', cabin: prev.search.cabin, passengers: prev.search.passengers };
+      const alert: PriceAlert = { id: `alert-watch-${Date.now()}`, kind: 'info', origin, destination, headline: `Watching ${origin} → ${destination}`, detail: `We'll keep this route in your alerts. Current estimate ${fareINR.toLocaleString('en-IN')} INR.`, createdAt: new Date().toISOString(), unread: true };
+      return { ...prev, watched: [item, ...prev.watched], alerts: [alert, ...prev.alerts].slice(0, 30) };
+    });
+  }, []);
 
   const removeWatchedRoute = useCallback((watchedId: string) => {
-    setState((prev) => ({ ...prev, watched: prev.watched.filter((item) => item.id !== watchedId) }));
+    setState((prev) => ({ ...prev, watched: prev.watched.filter((w) => w.id !== watchedId) }));
   }, []);
 
   const setNotification = useCallback((key: keyof NotificationSettings, value: boolean) => {
     setState((prev) => ({ ...prev, notifications: { ...prev.notifications, [key]: value } }));
   }, []);
 
-  const resetDemoData = useCallback(() => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-    setState(createInitialState());
-    try {
-      window.history.replaceState(null, '', '#/search');
-    } catch {
-      // ignore
-    }
+  const resetAppData = useCallback(() => {
+    const fresh = createInitialState();
+    setState((prev) => ({ ...fresh, hasSeenIntro: prev.hasSeenIntro, currency: prev.currency }));
   }, []);
 
-  const selectedFlight = useMemo(() => {
-    return flights.find((flight) => flight.id === state.selectedFlightId) ?? flights[0];
-  }, [flights, state.selectedFlightId]);
+  const setCurrency = useCallback((currency: CurrencyCode) => { setState((prev) => ({ ...prev, currency })); }, []);
 
-  const value = useMemo<AppContextValue>(
-    () => ({
-      state,
-      fare,
-      fareRequest,
-      flights,
-      flightMeta,
-      selectedFlight,
-      toast,
-      setTab,
-      updateSearch,
-      swapAirports,
-      searchRoute,
-      selectFlight,
-      openFlightOnMap,
-      setMapLayer,
-      markAlertRead,
-      markAllAlertsRead,
-      restoreAlerts,
-      dismissAlert,
-      toggleWatchStatus,
-      addWatchedRoute,
-      removeWatchedRoute,
-      setNotification,
-      resetDemoData,
-      showToast,
-    }),
-    [
-      state,
-      fare,
-      fareRequest,
-      flights,
-      flightMeta,
-      selectedFlight,
-      toast,
-      setTab,
-      updateSearch,
-      swapAirports,
-      searchRoute,
-      selectFlight,
-      openFlightOnMap,
-      setMapLayer,
-      markAlertRead,
-      markAllAlertsRead,
-      restoreAlerts,
-      dismissAlert,
-      toggleWatchStatus,
-      addWatchedRoute,
-      removeWatchedRoute,
-      setNotification,
-      resetDemoData,
-      showToast,
-    ],
-  );
+  const addExpense = useCallback((entry: Omit<ExpenseEntry, 'id' | 'createdAt'>) => {
+    setState((prev) => ({ ...prev, expenses: [{ id: `exp-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, createdAt: new Date().toISOString(), ...entry }, ...prev.expenses].slice(0, 100) }));
+  }, []);
+  const removeExpense = useCallback((id: string) => { setState((prev) => ({ ...prev, expenses: prev.expenses.filter((e) => e.id !== id) })); }, []);
+  const completeIntro = useCallback(() => { setState((prev) => ({ ...prev, hasSeenIntro: true, tab: 'search' })); try { window.history.replaceState(null,'','#/search'); } catch {} }, []);
+
+  const selectedFlight = useMemo(() => flights.find((f) => f.id === state.selectedFlightId) ?? flights[0] ?? null, [flights, state.selectedFlightId]);
+
+  const value = useMemo<AppContextValue>(() => ({
+    state, fare, fareRequest, flights, flightMeta, selectedFlight, toast, rates,
+    setTab, updateSearch, swapAirports, searchRoute, selectFlight, openFlightOnMap, setMapLayer,
+    markAlertRead, markAllAlertsRead, dismissAlert, toggleWatchStatus, addWatchedRoute, removeWatchedRoute,
+    setNotification, resetAppData, showToast, setCurrency, addExpense, removeExpense, completeIntro, refreshFlights,
+  }), [state, fare, fareRequest, flights, flightMeta, selectedFlight, toast, rates, setTab, updateSearch, swapAirports, searchRoute, selectFlight, openFlightOnMap, setMapLayer, markAlertRead, markAllAlertsRead, dismissAlert, toggleWatchStatus, addWatchedRoute, removeWatchedRoute, setNotification, resetAppData, showToast, setCurrency, addExpense, removeExpense, completeIntro, refreshFlights]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp(): AppContextValue {
-  const context = useContext(AppContext);
-  if (!context) throw new Error('useApp must be used inside <AppProvider>');
-  return context;
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
 }

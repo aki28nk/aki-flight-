@@ -4,4 +4,5 @@
     <string name="title_activity_main">Vaanam</string>
     <string name="package_name">com.aki28nk.vaanam</string>
     <string name="custom_url_scheme">com.aki28nk.vaanam</string>
+    <string name="widget_description">Track your Vaanam route, fare, and live flight status.</string>
 </resources>

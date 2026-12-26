@@ -22,7 +22,7 @@ function stopLabel(offer: AirlineOffer): string {
 export function FareDetailSheet({ open, onClose, offer }: FareDetailSheetProps) {
   const { state, fare, flights, addWatchedRoute, openFlightOnMap, setTab, showToast } = useApp();
 
-  if (!offer) {
+  if (!offer || !fare) {
     return <Sheet open={open} onClose={onClose} ariaLabel="Fare details">{null}</Sheet>;
   }
 
@@ -41,7 +41,7 @@ export function FareDetailSheet({ open, onClose, offer }: FareDetailSheetProps) 
   );
 
   const handleWatch = () => {
-    addWatchedRoute(offer.origin, offer.destination, fare.currentFare, 'watching');
+    addWatchedRoute(offer.origin, offer.destination, offer.price, 'watching');
     showToast(`Watching ${offer.origin} → ${offer.destination} · we’ll flag price drops`);
     onClose();
   };

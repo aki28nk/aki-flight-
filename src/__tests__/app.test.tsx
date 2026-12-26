@@ -2,39 +2,65 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../App';
 
+function seedState() {
+  const base = {
+    tab: 'search',
+    search: {
+      tripType: 'round',
+      fromQuery: '',
+      toQuery: '',
+      fromAirport: null,
+      toAirport: null,
+      departDate: '2026-12-30',
+      returnDate: '2027-01-06',
+      passengers: 1,
+      cabin: 'Economy',
+      stops: 'any',
+    },
+    selectedFlightId: null,
+    mapLayer: 'standard',
+    alerts: [],
+    watched: [],
+    notifications: { priceDrops: true, flightStatus: true, liveActivities: true, weeklyDigest: false },
+    currency: 'INR',
+    expenses: [],
+    hasSeenIntro: true,
+  };
+  window.localStorage.setItem('vaanam.state.v3', JSON.stringify(base));
+}
+
 describe('Vaanam app shell', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.location.hash = '#/search';
+    seedState();
   });
 
-  it('renders the search screen with resolved MAA → LHR defaults and navigates to prices', async () => {
+  it('renders the search screen and navigates to prices after selecting airports', async () => {
     render(<App />);
 
-    // Brand header + nav labels.
-    expect(screen.getByText('VAANAM')).toBeInTheDocument();
+    expect(screen.getAllByText('VAANAM').length).toBeGreaterThan(0);
     expect(screen.getByText('FLIGHT TRACKER')).toBeInTheDocument();
 
-    // Defaults auto-resolve to Chennai (MAA) and London (LHR).
     const fromInput = screen.getByLabelText('From airport') as HTMLInputElement;
     const toInput = screen.getByLabelText('To airport') as HTMLInputElement;
-    expect(fromInput.value).toBe('Chennai, India');
-    expect(toInput.value).toBe('London, UK');
-    expect(screen.getAllByText('MAA').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('LHR').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Auto-resolved/i).length).toBe(2);
 
-    // Primary CTA opens the prices tab with the flagship snapshot.
+    fireEvent.change(fromInput, { target: { value: 'MAA' } });
+    const fromOptions = await screen.findAllByRole('option');
+    fireEvent.pointerDown(fromOptions[0]);
+    fireEvent.click(fromOptions[0]);
+
+    fireEvent.change(toInput, { target: { value: 'LHR' } });
+    const toOptions = await screen.findAllByRole('option');
+    fireEvent.pointerDown(toOptions[0]);
+    fireEvent.click(toOptions[0]);
+
     fireEvent.click(screen.getByRole('button', { name: /search flights/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/PRICES & TRENDS/i)).toBeInTheDocument();
-    });
-    expect(screen.getByText('₹48,200')).toBeInTheDocument();
-    expect(screen.getByText('($580)')).toBeInTheDocument();
-    expect(screen.getByText(/LOWEST IN 30 DAYS - BOOK NOW/i)).toBeInTheDocument();
-    expect(screen.getByText(/CHEAPEST:/i)).toBeInTheDocument();
-    expect(screen.getAllByText('₹42,500').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('AI 129').length).toBeGreaterThan(0);
+    }, { timeout: 4000 });
+
+    expect(screen.getByText(/BEST CURRENT FARE/i)).toBeInTheDocument();
   });
 });

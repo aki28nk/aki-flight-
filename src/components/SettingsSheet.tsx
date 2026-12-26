@@ -12,7 +12,7 @@ interface SettingsSheetProps {
 }
 
 export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
-  const { state, setNotification, resetDemoData, showToast } = useApp();
+  const { state, setNotification, resetAppData, showToast } = useApp();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -66,7 +66,7 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
       timerRef.current = window.setTimeout(() => setConfirmingReset(false), 3200);
       return;
     }
-    resetDemoData();
+    resetAppData();
     setConfirmingReset(false);
     onClose();
     showToast('Demo data restored');

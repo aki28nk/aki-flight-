@@ -10,11 +10,9 @@ const NAV_ITEMS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'alerts', label: 'Alerts', icon: 'bell' },
 ];
 
-const NAV_SPRING = { type: 'spring' as const, stiffness: 480, damping: 36, mass: 0.75 };
-
 export function BottomNav() {
   const { state, setTab } = useApp();
-  const unreadCount = state.alerts.filter((alert) => alert.unread).length;
+  const unreadCount = state.alerts.filter((a) => a.unread).length;
 
   return (
     <nav className="bottom-nav" aria-label="Primary navigation">
@@ -29,20 +27,10 @@ export function BottomNav() {
             aria-label={item.id === 'alerts' && unreadCount > 0 ? `Alerts, ${unreadCount} unread` : item.label}
             onClick={() => setTab(item.id)}
           >
-            {active && (
-              <motion.span
-                layoutId="bottom-nav-active"
-                className="bottom-nav__active"
-                transition={NAV_SPRING}
-              />
-            )}
+            {active && <motion.span layoutId="bottom-nav-active" className="bottom-nav__active" transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.75 }} />}
             <span className="bottom-nav__icon">
               <Icon name={item.icon} size={20} strokeWidth={active ? 1.95 : 1.65} />
-              {item.id === 'alerts' && unreadCount > 0 && (
-                <span className="bottom-nav__badge" aria-hidden="true">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
+              {item.id === 'alerts' && unreadCount > 0 && <span className="bottom-nav__badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
             </span>
             <span className="bottom-nav__label">{item.label}</span>
           </button>

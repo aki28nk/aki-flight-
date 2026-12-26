@@ -42,6 +42,7 @@ export interface FareRequest {
   tripType: TripType;
   cabin: CabinClass;
   passengers: number;
+  stops: 'any' | 'nonstop' | '1stop';
 }
 
 export interface FareSnapshot {

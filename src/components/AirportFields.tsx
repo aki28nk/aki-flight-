@@ -89,6 +89,11 @@ export function AirportFields() {
     if (blurTimer.current) window.clearTimeout(blurTimer.current);
     setFocused(side);
     setActiveIndex(0);
+    // keep the focused field visible above the mobile keyboard
+    requestAnimationFrame(() => {
+      const el = side === 'from' ? fromInputRef.current : toInputRef.current;
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   }, []);
 
   const handleChange = useCallback(
