@@ -6,6 +6,9 @@ import { Toggle } from '../components/Toggle';
 import { CURRENCIES } from '../services/currency/currencyService';
 import { formatMoney } from '../services/currency/currencyService';
 import { checkForAppUpdate, getAppVersion, isNativeAndroid, openExternalUrl, type UpdateInfo } from '../services/native/vaanamNative';
+import { getLiveApiBase, getSavedLiveProxyUrl, setSavedLiveProxyUrl } from '../services/liveApi';
+import { clearFlightCache } from '../services/flights/liveFlightsService';
+import { clearFareCache } from '../services/fares/fareService';
 
 const REPO = 'aki28nk/Vaanam';
 
@@ -14,9 +17,11 @@ export function SettingsScreen() {
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<'flight' | 'hotel' | 'food' | 'transport' | 'other'>('flight');
-  const [appVersion, setAppVersion] = useState('1.1.0');
+  const [appVersion, setAppVersion] = useState('1.2.0');
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [proxyUrl, setProxyUrl] = useState(() => getSavedLiveProxyUrl());
+  const [proxyConnected, setProxyConnected] = useState<boolean | null>(null);
 
   const total = state.expenses.reduce((s, e) => s + e.amountINR, 0);
 
@@ -24,11 +29,30 @@ export function SettingsScreen() {
     void getAppVersion().then((v) => { if (v?.versionName) setAppVersion(v.versionName); });
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void getLiveApiBase().then((base) => { if (active) setProxyConnected(base !== null); });
+    return () => { active = false; };
+  }, [proxyUrl]);
+
   const onAdd = () => {
     const amt = Number(amount);
     if (!label.trim() || !Number.isFinite(amt) || amt <= 0) { showToast('Enter an expense name and amount'); return; }
     addExpense({ label: label.trim(), amountINR: amt, category });
     setLabel(''); setAmount('');
+  };
+
+  const onSaveProxy = () => {
+    const clean = proxyUrl.trim();
+    if (clean && !/^https?:\/\//i.test(clean)) {
+      showToast('Use a full https:// proxy URL');
+      return;
+    }
+    setSavedLiveProxyUrl(clean);
+    setProxyUrl(clean);
+    clearFlightCache();
+    clearFareCache();
+    showToast(clean ? 'Live data proxy saved' : 'Live data proxy cleared');
   };
 
   const onCheckUpdate = async () => {
@@ -162,11 +186,28 @@ export function SettingsScreen() {
 
         <section className="card settings-card">
           <div className="settings-card__head">
+            <span className="section-label">LIVE DATA PROXY</span>
+            <span className="section-hint">{proxyConnected === null ? 'Optional' : proxyConnected ? 'Connected' : 'Not connected'}</span>
+          </div>
+          <input
+            className="expense-input"
+            placeholder="https://your-vaanam-proxy.example"
+            value={proxyUrl}
+            onChange={(e) => setProxyUrl(e.target.value)}
+            inputMode="url"
+            aria-label="Live data proxy URL"
+          />
+          <button type="button" className="button-primary button-primary--full" onClick={onSaveProxy}>SAVE PROXY</button>
+          <p className="settings-copy">Keyless live ADS-B and verified fares work without a proxy. Add one only to use your own API keys or OpenSky server-side.</p>
+        </section>
+
+        <section className="card settings-card">
+          <div className="settings-card__head">
             <span className="section-label">APP</span>
           </div>
           <div className="source-list">
-            <div className="source-row"><span className="source-row__label">Live map</span><span className="source-row__value">OpenStreetMap + OpenSky (free)</span></div>
-            <div className="source-row"><span className="source-row__label">Fares</span><span className="source-row__value">Live provider when configured, else estimate</span></div>
+            <div className="source-row"><span className="source-row__label">Live map</span><span className="source-row__value">OpenStreetMap + ADS-B / OpenSky</span></div>
+            <div className="source-row"><span className="source-row__label">Fares</span><span className="source-row__value">Stopover verified live, then estimates</span></div>
             <div className="source-row"><span className="source-row__label">Widget</span><span className="source-row__value">Home screen route/fare/status widget</span></div>
           </div>
           <button type="button" className="button-ghost button-ghost--full" onClick={() => { resetAppData(); showToast('App data reset'); }}>

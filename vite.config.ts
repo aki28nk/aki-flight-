@@ -7,6 +7,14 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   base: './',
   plugins: [react(), viteSingleFile({ removeViteModuleLoader: true })],
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.VAANAM_API_URL || 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+    },
+  },
   build: {
     target: 'es2020',
     cssCodeSplit: false,

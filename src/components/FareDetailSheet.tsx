@@ -57,9 +57,10 @@ export function FareDetailSheet({ open, onClose, offer }: FareDetailSheetProps) 
     openFlightOnMap(liveFlight.id);
   };
 
+  const isLive = fare.meta.source === 'live';
   const facts: { label: string; value: string }[] = [
     { label: 'AIRCRAFT', value: offer.aircraft },
-    { label: 'ON-TIME', value: `${offer.onTimePct}%` },
+    { label: 'ON-TIME', value: offer.onTimePct > 0 ? `${offer.onTimePct}%` : 'Not provided' },
     { label: 'BAGGAGE', value: offer.baggage },
     { label: 'CO₂ / ADULT', value: offer.co2Kg > 0 ? `${offer.co2Kg} kg` : 'Estimated at checkout' },
   ];
@@ -84,7 +85,10 @@ export function FareDetailSheet({ open, onClose, offer }: FareDetailSheetProps) 
             </button>
           )}
           <span className="fare-sheet__fineprint">
-            Demo fare · no payment is taken{existingWatch ? ` · currently ${existingWatch.status === 'watching' ? 'watching' : 'alert set'}` : ''}
+            {isLive
+              ? `Live verified fare via ${fare.meta.provider} · confirm before booking`
+              : 'Estimated fare · no payment is taken'}
+            {existingWatch ? ` · currently ${existingWatch.status === 'watching' ? 'watching' : 'alert set'}` : ''}
           </span>
         </div>
       }
@@ -183,6 +187,17 @@ export function FareDetailSheet({ open, onClose, offer }: FareDetailSheetProps) 
           </div>
         </div>
       </div>
+
+      {offer.bookingUrl && (
+        <button
+          type="button"
+          className="button-primary button-primary--full"
+          onClick={() => window.open(offer.bookingUrl, '_blank', 'noopener,noreferrer')}
+        >
+          <Icon name="arrow-up-right" size={16} strokeWidth={2.2} />
+          CHECK LIVE FARE
+        </button>
+      )}
 
       {liveFlight && (
         <button type="button" className="button-secondary button-secondary--full" onClick={handleTrack}>

@@ -11,7 +11,7 @@ export function SplashOverlay({ show }: { show: boolean }) {
             <div className="splash__name">VAANAM</div>
             <div className="splash__sub">FLIGHT TRACKER</div>
             <div className="splash__plane-track" aria-hidden="true">
-              <motion.div className="splash__plane" initial={{ x: -120, y: 22 }} animate={{ x: 140, y: -24 }} transition={{ duration: 1.4, ease: 'easeInOut' }}>
+              <motion.div className="splash__plane" initial={{ x: -120, y: 0, rotate: 90 }} animate={{ x: 140, y: 0, rotate: 90 }} transition={{ duration: 1.4, ease: 'easeInOut' }}>
                 <Icon name="plane" size={22} />
               </motion.div>
               <div className="splash__line" />

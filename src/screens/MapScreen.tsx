@@ -71,7 +71,9 @@ export function MapScreen() {
                   <div className="flight-card__airline">{selected.airlineName}</div>
                 </div>
               </div>
-              <span className={`status-pill status-pill--${selected.status}`}>{selected.status === 'enroute' ? 'EN ROUTE' : selected.status.toUpperCase()}</span>
+              <span className={`status-pill status-pill--${selected.status}`}>
+                {selected.routeVerified === false ? 'ROUTE APPROX' : selected.status === 'enroute' ? 'EN ROUTE' : selected.status.toUpperCase()}
+              </span>
             </div>
             <div className="flight-card__route">
               <div className="flight-card__point">

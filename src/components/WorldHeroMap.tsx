@@ -3,6 +3,7 @@ import countries110m from 'world-atlas/countries-110m.json';
 import { feature } from 'topojson-client';
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { MAA_COORDS, LHR_COORDS } from './mapCoords';
+import { planeHeadingForMotion } from '../utils/motion';
 
 const W = 350;
 const H = 166;
@@ -36,7 +37,7 @@ export function WorldHeroMap() {
   const planeY = (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * controlY + t ** 2 * to[1];
   const tanX = 2 * (1 - t) * (controlX - from[0]) + 2 * t * (to[0] - controlX);
   const tanY = 2 * (1 - t) * (controlY - from[1]) + 2 * t * (to[1] - controlY);
-  const angle = (Math.atan2(tanY, tanX) * 180) / Math.PI + 90;
+  const angle = planeHeadingForMotion(tanX, tanY);
   const now = new Date();
   const utc = `${String(now.getUTCHours()).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')} UTC`;
 

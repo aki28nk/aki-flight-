@@ -2,6 +2,7 @@ import { CABIN_MULTIPLIERS, getAirlineInfo } from '../../data/airlines';
 import { getAirport } from '../../data/airports';
 import { appConfig, providerUrl } from '../config';
 import { asArray, asNumber, asRecord, asString, fetchJson } from '../http';
+import { fetchLiveProxyJson } from '../liveApi';
 import { roundTo100 } from '../../utils/format';
 import { addDays, toISODate } from '../../utils/dates';
 import { startOfDay } from '../../utils/dates';
@@ -60,6 +61,22 @@ function flightNumber(raw: string, airlineCode: string): string {
   return `${airlineCode} ${digits}`;
 }
 
+/** Prefer the Vaanam proxy (server-side keys + CORS), fall back to direct. */
+async function viaProxyOrDirect<T>(
+  provider: string,
+  proxyPath: string,
+  directUrl: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<T> {
+  try {
+    const proxied = await fetchLiveProxyJson<T>(provider, proxyPath, init);
+    if (proxied !== null) return proxied;
+  } catch {
+    // Proxy running but missing server key: try client-side credentials below.
+  }
+  return fetchJson<T>(directUrl, init);
+}
+
 /* ─────────────────────────── Duffel ─────────────────────────── */
 
 async function fetchDuffel(request: FareRequest): Promise<LiveFareResult> {
@@ -73,22 +90,27 @@ async function fetchDuffel(request: FareRequest): Promise<LiveFareResult> {
     slices.push({ origin: request.destination, destination: request.origin, departure_date: request.returnDate });
   }
 
-  const url = providerUrl('duffel', 'https://api.duffel.com/air/offer_requests?return_offers=true');
-  const response = await fetchJson<Record<string, unknown>>(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Duffel-Version': 'v2',
-      'Content-Type': 'application/json',
+  const body = JSON.stringify({
+    data: {
+      slices,
+      passengers: Array.from({ length: Math.max(1, request.passengers) }, () => ({ type: 'adult' })),
+      cabin_class: CABIN_TO_API[request.cabin],
     },
-    body: JSON.stringify({
-      data: {
-        slices,
-        passengers: Array.from({ length: Math.max(1, request.passengers) }, () => ({ type: 'adult' })),
-        cabin_class: CABIN_TO_API[request.cabin],
-      },
-    }),
   });
+  const response = await viaProxyOrDirect<Record<string, unknown>>(
+    'duffel',
+    '/air/offer_requests?return_offers=true',
+    providerUrl('duffel', 'https://api.duffel.com/air/offer_requests?return_offers=true'),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Duffel-Version': 'v2',
+        'Content-Type': 'application/json',
+      },
+      body,
+    },
+  );
 
   const offers = asArray(asRecord(asRecord(response.data).offers)).map(asRecord);
   if (offers.length === 0) throw new Error('Duffel returned no offers');
@@ -156,11 +178,12 @@ async function fetchTravelpayouts(request: FareRequest): Promise<LiveFareResult>
   const token = appConfig.fares.travelpayouts.token;
   if (!token) throw new Error('Travelpayouts token missing');
 
-  const offersUrl = providerUrl(
+  const offersPath = `/aviasales/v3/prices_for_dates?origin=${request.origin}&destination=${request.destination}&departure_at=${request.departDate.slice(0, 7)}&unique=false&sorting=price&direct=false&currency=inr&limit=8&page=1&one_way=true&token=${encodeURIComponent(token)}`;
+  const offersResponse = await viaProxyOrDirect<Record<string, unknown>>(
     'travelpayouts',
-    `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${request.origin}&destination=${request.destination}&departure_at=${request.departDate.slice(0, 7)}&unique=false&sorting=price&direct=false&currency=inr&limit=8&page=1&one_way=true&token=${encodeURIComponent(token)}`,
+    offersPath,
+    providerUrl('travelpayouts', `https://api.travelpayouts.com${offersPath}`),
   );
-  const offersResponse = await fetchJson<Record<string, unknown>>(offersUrl);
   const rows = asArray(offersResponse.data).map(asRecord);
   if (rows.length === 0) throw new Error('Travelpayouts returned no fares');
 
@@ -210,11 +233,13 @@ async function fetchTravelpayouts(request: FareRequest): Promise<LiveFareResult>
     const months = new Set<string>();
     for (let i = 1; i <= 14; i += 1) months.add(toISODate(addDays(today, i)).slice(0, 7));
     for (const month of months) {
-      const calendarUrl = providerUrl(
+      const calendarPath = `/v1/prices/calendar?origin=${request.origin}&destination=${request.destination}&depart_date=${month}&calendar_type=departure_date&currency=inr&token=${encodeURIComponent(token)}`;
+      const calendar = await viaProxyOrDirect<Record<string, unknown>>(
         'travelpayouts',
-        `https://api.travelpayouts.com/v1/prices/calendar?origin=${request.origin}&destination=${request.destination}&depart_date=${month}&calendar_type=departure_date&currency=inr&token=${encodeURIComponent(token)}`,
+        calendarPath,
+        providerUrl('travelpayouts', `https://api.travelpayouts.com${calendarPath}`),
+        { timeoutMs: 6000 },
       );
-      const calendar = await fetchJson<Record<string, unknown>>(calendarUrl, { timeoutMs: 6000 });
       const data = asRecord(calendar.data);
       for (const [date, value] of Object.entries(data)) {
         const price = asNumber(asRecord(value).price, 0);
@@ -255,13 +280,17 @@ async function fetchSkyscanner(request: FareRequest): Promise<LiveFareResult> {
   });
   if (request.tripType === 'round' && request.returnDate) params.set('returnDate', request.returnDate);
 
-  const url = providerUrl('skyscanner', `https://${apiHost}/api/v1/flights/searchFlights?${params.toString()}`);
-  const response = await fetchJson<Record<string, unknown>>(url, {
-    headers: {
-      'X-RapidAPI-Key': apiKey,
-      'X-RapidAPI-Host': apiHost,
+  const response = await viaProxyOrDirect<Record<string, unknown>>(
+    'skyscanner',
+    `/api/v1/flights/searchFlights?${params.toString()}`,
+    providerUrl('skyscanner', `https://${apiHost}/api/v1/flights/searchFlights?${params.toString()}`),
+    {
+      headers: {
+        'X-RapidAPI-Key': apiKey,
+        'X-RapidAPI-Host': apiHost,
+      },
     },
-  });
+  );
 
   const itineraries = asArray(asRecord(asRecord(response.data).itineraries)).map(asRecord);
   if (itineraries.length === 0) throw new Error('Skyscanner returned no itineraries');

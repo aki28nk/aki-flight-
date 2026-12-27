@@ -72,7 +72,7 @@ export function PricesScreen() {
             {fare.origin} <span className="prices-title__arrow">→</span> {fare.destination} <span className="prices-title__dot">•</span> PRICES &amp; TRENDS
           </h1>
         </div>
-        <span className={`source-chip ${isLive ? 'is-live' : ''}`} title={fare.meta.provider}>
+        <span className={`source-chip ${isLive ? 'is-live' : ''}`} title={fare.meta.notice ? `${fare.meta.provider} — ${fare.meta.notice}` : fare.meta.provider}>
           <span className="source-chip__dot" aria-hidden="true" />{sourceLabel}
         </span>
       </header>
@@ -110,7 +110,9 @@ export function PricesScreen() {
           <header className="forecast-card__head">
             <div className="forecast-card__titles">
               <span className="section-label">14-DAY FORECAST</span>
-              <span className="forecast-card__range">Tap a day to compare</span>
+              <span className="forecast-card__range">
+                {isLive ? `${fare.forecast.filter((d) => !d.estimated).length}/${fare.forecast.length} observed days` : 'Tap a day to compare'}
+              </span>
             </div>
             <div className="forecast-card__avg"><span>AVG</span><strong>{formatMoney(fare.averageFare, state.currency, rates)}</strong></div>
           </header>
@@ -120,7 +122,7 @@ export function PricesScreen() {
           <div className="forecast-detail" aria-live="polite">
             <div className="forecast-detail__date">
               <span className="forecast-detail__day dot-matrix">{activeDay.date}</span>
-              <span className="forecast-detail__weekday">{formatWeekday(activeDay.date)}{isCheapestDay ? ' · Cheapest day' : ''}</span>
+              <span className="forecast-detail__weekday">{formatWeekday(activeDay.date)}{isCheapestDay ? ' · Cheapest day' : ''}{activeDay.estimated ? ' · Estimated' : ''}</span>
             </div>
             <div className="forecast-detail__figures">
               <span className="forecast-detail__amount">{formatMoney(activeDay.price, state.currency, rates)}</span>
@@ -130,6 +132,7 @@ export function PricesScreen() {
               </span>
             </div>
           </div>
+          {fare.meta.notice && <p className="forecast-card__note">{fare.meta.notice}</p>}
         </section>
 
         <motion.button type="button" className={`watch-route-button ${isWatched ? 'is-watched' : ''}`} whileTap={{ scale: 0.985 }} onClick={handleWatchRoute}>
@@ -181,7 +184,7 @@ export function PricesScreen() {
                 </button>
                 <footer className="offer-card__foot">
                   <div className="offer-price"><span className="offer-price__value">{formatMoney(offer.price, state.currency, rates)}</span><span className="offer-price__per">Per Adult</span></div>
-                  <div className="offer-card__actions"><span className="offer-card__fact">{offer.aircraft} · {offer.onTimePct}% on time</span><button type="button" className="offer-card__details" onClick={() => setDetailOfferId(offer.id)}>DETAILS <Icon name="chevron-right" size={14} /></button></div>
+                  <div className="offer-card__actions"><span className="offer-card__fact">{offer.priceVerified ? 'Verified live fare' : offer.onTimePct > 0 ? `${offer.aircraft} · ${offer.onTimePct}% on time` : offer.aircraft}</span><button type="button" className="offer-card__details" onClick={() => setDetailOfferId(offer.id)}>DETAILS <Icon name="chevron-right" size={14} /></button></div>
                 </footer>
               </article>
             ))}

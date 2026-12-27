@@ -6,6 +6,7 @@ import type { LiveFlight } from '../../services/flights/types';
 import { getAirport } from '../../data/airports';
 import { interpolateGreatCircle } from '../../utils/geo';
 import { effectiveFlightState } from '../../services/flights/liveFlightsService';
+import { normalizeBearing } from '../../utils/motion';
 
 function planeIcon(rotation: number, selected: boolean) {
   const color = selected ? '#ffffff' : '#d6d6db';
@@ -29,14 +30,13 @@ function FitSelected({ flight, nowMs }: { flight: LiveFlight | null; nowMs: numb
     const p = flightPoint(flight, nowMs);
     const bounds = L.latLngBounds([[o.lat, o.lon], [d.lat, d.lon], [p.lat, p.lon]]);
     map.fitBounds(bounds.pad(0.35), { animate: true, duration: 0.8, maxZoom: 6 });
-  }, [flight?.id, map, nowMs, flight]);
+  }, [flight?.id, map, flight]);
   return null;
 }
 
 function flightPoint(flight: LiveFlight, nowMs: number): { lat: number; lon: number; bearing: number } {
-  const anyFlight = flight as LiveFlight & { lat?: number; lon?: number; trackDeg?: number };
-  if (typeof anyFlight.lat === 'number' && typeof anyFlight.lon === 'number') {
-    return { lat: anyFlight.lat, lon: anyFlight.lon, bearing: anyFlight.trackDeg ?? 0 };
+  if (typeof flight.lat === 'number' && typeof flight.lon === 'number') {
+    return { lat: flight.lat, lon: flight.lon, bearing: normalizeBearing(flight.trackDeg ?? 0) };
   }
   const o = getAirport(flight.origin);
   const d = getAirport(flight.destination);
@@ -46,7 +46,7 @@ function flightPoint(flight: LiveFlight, nowMs: number): { lat: number; lon: num
   // bearing approximation
   const p2 = interpolateGreatCircle(o, d, Math.min(0.999, eff.progress + 0.01));
   const bearing = (Math.atan2(p2.lon - p.lon, p2.lat - p.lat) * 180) / Math.PI;
-  return { lat: p.lat, lon: p.lon, bearing: 90 - bearing };
+  return { lat: p.lat, lon: p.lon, bearing: normalizeBearing(bearing) };
 }
 
 export function LiveLeafletMap({
@@ -97,7 +97,7 @@ export function LiveLeafletMap({
           <Marker key={flight.id} position={[p.lat, p.lon]} icon={planeIcon(p.bearing, isSelected)} eventHandlers={{ click: () => onSelect(flight.id) }}>
             <Tooltip direction="top" offset={[0, -10]} opacity={1} className="map-flight-tip">
               <span className="map-flight-tip__id">{flight.flightNumber}</span>
-              <span className="map-flight-tip__route">{flight.origin} → {flight.destination}</span>
+              <span className="map-flight-tip__route">{flight.origin} → {flight.destination}{flight.routeVerified ? '' : ' · approx'}</span>
             </Tooltip>
           </Marker>
         );

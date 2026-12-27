@@ -114,13 +114,13 @@ export function SearchScreen() {
           </motion.button>
         </section>
 
-        <p className="search-footnote"><Icon name="info" size={12} />Live map uses OpenSky + OpenStreetMap. Fares use configured providers or estimates.</p>
+        <p className="search-footnote"><Icon name="info" size={12} />Live ADS-B aircraft + verified fares when available; estimates only if a source is offline.</p>
       </div>
 
       <AnimatePresence>
         {launching && (
           <motion.div className="search-launch" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="search-launch__plane" initial={{ x: '-30vw', y: 40, rotate: -8 }} animate={{ x: '120vw', y: -120, rotate: -8 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
+            <motion.div className="search-launch__plane" initial={{ x: '-30vw', y: 0, rotate: 90 }} animate={{ x: '120vw', y: 0, rotate: 90 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
               <Icon name="plane" size={42} />
             </motion.div>
             <div className="search-launch__trail" />

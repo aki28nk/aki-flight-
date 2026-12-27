@@ -29,6 +29,12 @@ export interface LiveFlight {
   arriveTime: string;
   /** Epoch ms when the snapshot was taken; lets the UI extrapolate live motion. */
   sampledAt: number;
+  /** Present for ADS-B sourced flights: real observed position and heading. */
+  lat?: number;
+  lon?: number;
+  trackDeg?: number;
+  /** True when origin/destination came from a callsign route database, not a heuristic. */
+  routeVerified?: boolean;
 }
 
 export interface LiveFlightsResult {

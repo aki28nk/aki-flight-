@@ -2,13 +2,14 @@ import { appConfig, isLiveFlightsEnabled } from '../config';
 import { todayISO } from '../../utils/dates';
 import { createFlightAdapter } from './providers';
 import type { FlightAdapter, FlightLookup, LiveFlight, LiveFlightPatch, LiveFlightsResult } from './types';
-import { fetchOpenSkyFlights } from '../opensky/openSkyService';
+import { fetchLiveAircraft } from '../opensky/openSkyService';
+import { fetchAdsbLiveFlights } from './adsbService';
 
 const LIVE_LOOKUPS: FlightLookup[] = [];
 
 let cachedResult: LiveFlightsResult | null = null;
 let cacheAt = 0;
-const TTL = 30_000;
+const TTL = 60_000;
 
 function applyPatch(flight: LiveFlight, patch: LiveFlightPatch, nowMs: number): LiveFlight {
   const progress = patch.progress ?? flight.progress;
@@ -59,17 +60,40 @@ export async function getLiveFlights(options: { force?: boolean; now?: number } 
   const nowMs = options.now ?? Date.now();
   if (!options.force && cachedResult && nowMs - cacheAt < TTL) return cachedResult;
 
-  // Primary real source: OpenSky public state vectors (no key required).
+  // Primary real source: keyless community ADS-B with ADSBDB callsign routes.
   try {
-    const flights = await fetchOpenSkyFlights();
-    const result: LiveFlightsResult = {
-      flights,
-      meta: { source: 'live', provider: 'OpenSky Network', updatedAt: new Date(nowMs).toISOString() },
-    };
-    cachedResult = result;
-    cacheAt = nowMs;
-    return result;
-  } catch (error) {
+    const { flights, provider, notice } = await fetchAdsbLiveFlights(nowMs);
+    if (flights.length > 0) {
+      const result: LiveFlightsResult = {
+        flights,
+        meta: { source: 'live', provider, updatedAt: new Date(nowMs).toISOString(), notice },
+      };
+      cachedResult = result;
+      cacheAt = nowMs;
+      return result;
+    }
+  } catch {
+    // try OpenSky / self-hosted proxy next
+  }
+
+  // Secondary real source: OpenSky via Vaanam proxy or direct WebView request.
+  try {
+    const { flights, provider } = await fetchLiveAircraft();
+    if (flights.length > 0) {
+      const result: LiveFlightsResult = {
+        flights,
+        meta: {
+          source: 'live',
+          provider,
+          updatedAt: new Date(nowMs).toISOString(),
+          notice: 'Live positions · origin/destination inferred when no route lookup is available',
+        },
+      };
+      cachedResult = result;
+      cacheAt = nowMs;
+      return result;
+    }
+  } catch {
     // fall through to configured provider / empty
   }
 

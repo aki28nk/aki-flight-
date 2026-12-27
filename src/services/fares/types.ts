@@ -8,6 +8,8 @@ export interface ForecastDay {
   date: string;
   price: number;
   isCheapest: boolean;
+  /** True when the price is interpolated rather than directly observed. */
+  estimated?: boolean;
 }
 
 export interface AirlineOffer {
@@ -32,6 +34,10 @@ export interface AirlineOffer {
   baggage: string;
   co2Kg: number;
   tag?: 'CHEAPEST' | 'FASTEST';
+  /** Direct booking/checkout link when the live provider supplies one. */
+  bookingUrl?: string;
+  /** True when the fare was verified against live availability. */
+  priceVerified?: boolean;
 }
 
 export interface FareRequest {
@@ -80,4 +86,8 @@ export interface LiveFareResult {
   airlines: AirlineOffer[];
   /** Optional observed daily prices keyed by ISO date. */
   forecastPrices?: Record<string, number>;
+  /** Honest label shown in the UI for the live source. */
+  sourceLabel?: string;
+  /** Data freshness / verification caveat shown to the user. */
+  notice?: string;
 }
